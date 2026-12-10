@@ -33,13 +33,26 @@ def parse_auth_line(auth_line:str) -> list[dict]:
 
     if process not in ("sshd", "sudo"):
         return None
-    if process == "sshd":
-        #sshd logic goes here
-        print(process)
-    else:
-        #sudo logic goes here
-        print(process)
 
+    msg = " ".join(auth_line_list[5:])
+
+    #Filter 4: check message pattern
+    if process == "sshd":
+        if msg.startswith("Failed password for"):
+            print(msg)  # ssh_failed logic goes here
+        elif msg.startswith("Accepted"):
+            print(msg)  # ssh_success logic goes here
+        else:
+            return None
+    else:
+        if "incorrect password attempts" in msg:
+            print(msg)  # sudo_failed (B) logic goes here
+        elif "authentication failure" in msg:
+            print(msg)  # sudo_failed (A) logic goes here
+        elif "COMMAND=" in msg:
+            print(msg)  # sudo_command logic goes here
+        else:
+            return None
     return event_dict
 
 def parse_log_file(filepath: str, log_format: str) -> list[dict]:
@@ -62,8 +75,12 @@ def main() -> None:
     with open("auth.log", encoding="utf-8") as file:
         lines = file.readlines()
 
+    none_count = 0
     for line in lines:
-        parse_auth_line(line)
+        if(parse_auth_line(line) == None):
+            none_count +=1
+
+    print(none_count)
 
 
 
