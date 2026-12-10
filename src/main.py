@@ -35,7 +35,6 @@ def parse_args():
     )
     return parser.parse_args()
 
-
 def parse_log_file(filepath: str, log_format: str) -> list[dict]:
     """Parse a log file into structured event dicts.
 
@@ -49,6 +48,7 @@ def parse_log_file(filepath: str, log_format: str) -> list[dict]:
     # - auth format: parse /var/log/auth.log lines (sshd, sudo, etc.)
     # - syslog format: parse standard syslog lines (timestamp, host, process, message)
     # - nginx format: parse combined access log (ip, timestamp, method, path, status, ua)
+
     raise NotImplementedError(f"Parser for '{log_format}' format not implemented")
 
 
