@@ -13,7 +13,7 @@ def parse_auth_line(auth_line:str) -> list[dict]:
 
     event_dict["message"] = auth_line
     auth_line_list = auth_line.split()
-
+    
     #Filter 1: check if line is not empty
     if len(auth_line_list) < 5:
         return None
@@ -39,18 +39,27 @@ def parse_auth_line(auth_line:str) -> list[dict]:
     #Filter 4: check message pattern
     if process == "sshd":
         if msg.startswith("Failed password for"):
-            print(msg)  # ssh_failed logic goes here
+            event_dict["event_type"] = "ssh_failed"
         elif msg.startswith("Accepted"):
-            print(msg)  # ssh_success logic goes here
+            event_dict["event_type"] = "ssh_success"
         else:
             return None
+        from_pos = auth_line_list.index("from")
+        event_dict["source_ip"] = auth_line_list[from_pos+1]
+        event_dict["user"] = auth_line_list[from_pos-1]
     else:
         if "incorrect password attempts" in msg:
-            print(msg)  # sudo_failed (B) logic goes here
+            event_dict["event_type"] = "sudo_failed"
+            event_dict["user"] = auth_line_list[5]
+            event_dict["command"] = msg.split("COMMAND=")[-1]
+            print(event_dict)
         elif "authentication failure" in msg:
-            print(msg)  # sudo_failed (A) logic goes here
+            event_dict["event_type"] = "sudo_failed"
+            event_dict["user"] = auth_line_list[-1].split("user=")[-1]
         elif "COMMAND=" in msg:
-            print(msg)  # sudo_command logic goes here
+            event_dict["event_type"] = "sudo_command"
+            event_dict["user"] = auth_line_list[5]
+            event_dict["command"] = msg.split("COMMAND=")[-1]
         else:
             return None
     return event_dict
@@ -79,10 +88,6 @@ def main() -> None:
     for line in lines:
         if(parse_auth_line(line) == None):
             none_count +=1
-
-    print(none_count)
-
-
-
+            
 if __name__ == "__main__":
     main()
