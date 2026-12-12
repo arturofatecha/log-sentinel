@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.main import parse_log_file, detect_brute_force, detect_sudo_abuse, filter_by_severity
+from src.main import parse_log_file, parse_auth_line, detect_brute_force, detect_sudo_abuse, filter_by_severity
 from pathlib import Path
 
 class TestParseLogFile:
@@ -21,8 +21,25 @@ class TestParseLogFile:
     def test_sample_auth_log_returns_19_events(self):
         log_file = Path(__file__).parent.parent / "src/auth.log"
         events = parse_log_file(str(log_file),"auth")
-
         assert len(events) == 19
+
+
+class TestParseAuthLine:
+    def test_sshd_failed_event(self):
+        auth_line = "Dec  8 10:00:01 web01 sshd[1201]: Failed password for root from 203.0.113.45 port 51122 ssh2"
+        event_dict = parse_auth_line(auth_line)
+
+        assert event_dict["event_type"] == "ssh_failed"
+        assert event_dict["source_ip"] == "203.0.113.45"
+        assert event_dict["user"] == "root"
+        assert event_dict['command'] == None
+
+    def test_sshd_invalid_user(self):
+        auth_line = "Dec  8 10:00:07 web01 sshd[1205]: Failed password for invalid user admin from 203.0.113.45 port 51141 ssh2"
+        event_dict = parse_auth_line(auth_line)
+
+        assert event_dict["user"] == "admin"
+
 
 
 class TestDetectBruteForce:
