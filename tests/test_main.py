@@ -3,7 +3,7 @@
 import pytest
 
 from src.main import parse_log_file, detect_brute_force, detect_sudo_abuse, filter_by_severity
-
+from pathlib import Path
 
 class TestParseLogFile:
     # TODO: Test parsing a valid auth.log line extracts timestamp, source_ip, and event_type
@@ -18,7 +18,12 @@ class TestParseLogFile:
         events = parse_log_file(str(log_file),"auth")
         assert events == []
 
-    pass
+    def test_sample_auth_log_returns_19_events(self):
+        log_file = Path(__file__).parent.parent / "src/auth.log"
+        events = parse_log_file(str(log_file),"auth")
+
+        assert len(events) == 19
+
 
 class TestDetectBruteForce:
     # TODO: Test that 5 failed logins from one IP in 30s triggers an alert
