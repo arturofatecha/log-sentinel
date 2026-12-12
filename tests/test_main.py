@@ -1,6 +1,7 @@
 """Tests for Log Sentinel."""
 
 import pytest
+
 from src.main import parse_log_file, detect_brute_force, detect_sudo_abuse, filter_by_severity
 
 
@@ -10,8 +11,14 @@ class TestParseLogFile:
     # TODO: Test that an empty file returns an empty list
     # TODO: Test that malformed lines are skipped without crashing
     # TODO: Test that syslog format extracts hostname and process name
-    pass
 
+    def test_empty_file_returns_empty_list(self, tmp_path):
+        log_file = tmp_path / "auth.log"
+        log_file.write_text("")
+        events = parse_log_file(str(log_file),"auth")
+        assert events == []
+
+    pass
 
 class TestDetectBruteForce:
     # TODO: Test that 5 failed logins from one IP in 30s triggers an alert
