@@ -136,20 +136,53 @@ def parse_log_file(filepath: str, log_format: str) -> list[dict]:
     return event_dict_list
 
 
-
-    
-
-
 def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: int = 60) -> list[dict]:
     """Detect brute-force login attempts.
 
     Look for N or more failed authentication events from the same source IP
     within a sliding time window of T seconds.
     """
+    alert_dict = {}
+    alert = 0
+
     # TODO: Group events by source IP
+
+    events_by_ip = {}
+
+    for event in events:
+        if event["event_type"] == "ssh_failed":
+            if event["source_ip"] not in events_by_ip:
+                events_by_ip[event["source_ip"]] = []
+            events_by_ip[event["source_ip"]].append(event["timestamp"]) 
+
     # TODO: Implement sliding window — for each IP, check if count >= threshold within window
+    for timestamps in events_by_ip.values():
+        i = 0
+        while i < len(timestamps):
+            count = 0
+            j = i
+
+            #Walkthrough the windw_seconds window
+            while j < len(timestamps):
+                delta = int((timestamps[j] - timestamps[i]).total_seconds())
+
+                if delta <= window_seconds:
+                    count+=1
+                    j+=1
+                else:
+                    #At this point, we got outside the window
+                    break
+            
+            if(count >= threshold):
+                alert+=1
+                i = j
+            else:
+                i+=1
+
+    print(alert)
+
     # TODO: Return alert dicts with: source_ip, event_count, window_start, window_end, severity
-    raise NotImplementedError("Brute-force detection not implemented")
+
 
 
 def detect_sudo_abuse(events: list[dict]) -> list[dict]:
@@ -180,7 +213,7 @@ def format_alerts_json(alerts: list[dict]) -> str:
 
 def main():
     
-    args = parse_args()
+    #args = parse_args()
 
     # TODO: Validate that the log file exists and is readable
     # TODO: Parse the log file using the appropriate format parser
@@ -188,12 +221,13 @@ def main():
     # TODO: Filter alerts by minimum severity
     # TODO: Output alerts as JSON to stdout
 
-    print(f"Analysing {args.file} as {args.format} format (min severity: {args.severity})")
- 
+    events_dict = parse_log_file("auth.log","auth")
+
+    alerts_dict = detect_brute_force(events_dict)
+
+    #print(alerts_dict)
  
     sys.exit(1)
-
-    #print(parse_log_file("auth.log", "auth"))
 
 
 if __name__ == "__main__":
