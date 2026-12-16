@@ -4,6 +4,17 @@ import pytest
 
 from src.main import parse_log_file, parse_auth_line, detect_brute_force, detect_sudo_abuse, filter_by_severity
 from pathlib import Path
+from datetime import datetime, timedelta
+
+BASE_TIME = datetime(2026, 12, 15, 14, 0, 0)
+
+def make_failed_event(ip, sec):
+    
+    return {
+        "event_type": "ssh_failed",
+        "source_ip": ip,
+        "timestamp": BASE_TIME + timedelta(seconds=sec)
+    }
 
 class TestParseLogFile:
     # TODO: Test parsing a valid auth.log line extracts timestamp, source_ip, and event_type
@@ -40,14 +51,78 @@ class TestParseAuthLine:
 
         assert event_dict["user"] == "admin"
 
+    def test_sudo_command(self):
+        auth_line = "Dec  8 10:20:33 web01 sudo:   intern : TTY=pts/1 ; PWD=/home/intern ; USER=root ; COMMAND=/bin/cat /etc/shadow"
+        event_dict = parse_auth_line(auth_line)
+
+        assert event_dict["event_type"] == "sudo_command"
+        assert event_dict["user"] == "intern"
+        assert event_dict["command"] == "/bin/cat /etc/shadow"
+
+    def test_sudo_failed(self):
+        auth_line = "Dec  8 10:21:05 web01 sudo: pam_unix(sudo:auth): authentication failure; logname=intern uid=1002 euid=0 tty=/dev/pts/1 ruser=intern rhost=  user=intern"
+        event_dict = parse_auth_line(auth_line)
+
+        assert event_dict["event_type"] == "sudo_failed"
+        assert event_dict["user"] == "intern"
+        assert event_dict["command"] == None
+
+    def test_broken_line(self):
+        auth_line = "esto es una linea rota"
+        event_dict = parse_auth_line(auth_line)
+
+        assert event_dict == None
+
 
 
 class TestDetectBruteForce:
+
     # TODO: Test that 5 failed logins from one IP in 30s triggers an alert
+    def test_five_failed_logins(self):
+        events = [make_failed_event("203.0.113.10", s) for s in [0, 7, 14, 21, 28]]
+
+        alerts = detect_brute_force(events)
+
+        if len(alerts) >=1:
+            alert = alerts[0]
+
+        assert len(alerts) == 1
+        assert alert["source_ip"] == "203.0.113.10"
+        assert alert["severity"] == "high"
+        assert alert["event_count"] == 5
+
     # TODO: Test that 4 failed logins from one IP in 30s does NOT trigger (below threshold)
+    def test_four_failed_logins(self):
+        events = [make_failed_event("203.0.113.10", s) for s in [0, 7, 14, 21]]
+        alerts = detect_brute_force(events)
+        assert len(alerts) == 0
+
     # TODO: Test that 5 failed logins from one IP spread over 10 minutes does NOT trigger (outside window)
+    def test_outside_window(self):
+        events = [make_failed_event("203.0.113.10", s) for s in [0, 150, 300, 450, 600]]
+        alerts = detect_brute_force(events)
+        assert len(alerts) == 0
+
     # TODO: Test that two different IPs with 3 failures each do not trigger (per-IP counting)
-    pass
+    def test_two_ips_three_failures_each_not_trigger(self):
+        events= [make_failed_event("10.10.0.1", s) for s in [0, 7, 14]] + [make_failed_event("10.10.0.2", s) for s in [1, 8, 15]]
+
+        alerts = detect_brute_force(events)
+        assert len(alerts) == 0
+
+    def test_burst_across_minute_boundary_is_one_attack(self):
+        # 5 failures at 10:04:58 and 5 at 10:05:02 (BASE_TIME = 10:00:00)
+        events = (
+            [make_failed_event("203.0.113.10", 298) for _ in range(5)]
+            + [make_failed_event("203.0.113.10", 302) for _ in range(5)]
+        )
+        alerts = detect_brute_force(events)
+
+        assert len(alerts) == 1
+        alert = alerts[0]
+        assert alert["event_count"] == 10
+        assert alert["severity"] == "critical"
+     
 
 
 class TestDetectSudoAbuse:
