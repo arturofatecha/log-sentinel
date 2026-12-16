@@ -142,10 +142,8 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
     Look for N or more failed authentication events from the same source IP
     within a sliding time window of T seconds.
     """
-    alert_dict = {}
-    alert = 0
 
-    # TODO: Group events by source IP
+    alert_dict_list = []
 
     events_by_ip = {}
 
@@ -155,8 +153,7 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
                 events_by_ip[event["source_ip"]] = []
             events_by_ip[event["source_ip"]].append(event["timestamp"]) 
 
-    # TODO: Implement sliding window — for each IP, check if count >= threshold within window
-    for timestamps in events_by_ip.values():
+    for ip, timestamps in events_by_ip.items():
         i = 0
         while i < len(timestamps):
             count = 0
@@ -164,7 +161,7 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
 
             #Walkthrough the windw_seconds window
             while j < len(timestamps):
-                delta = int((timestamps[j] - timestamps[i]).total_seconds())
+                delta = (timestamps[j] - timestamps[i]).total_seconds()
 
                 if delta <= window_seconds:
                     count+=1
@@ -174,15 +171,21 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
                     break
             
             if(count >= threshold):
-                alert+=1
+                alert_dict = {}
+                alert_dict["source_ip"] = ip
+                alert_dict["event_count"] = count
+                alert_dict["window_start"] = timestamps[i]
+                alert_dict["window_end"] = timestamps[j-1]
+                if count >= (2*threshold):
+                    alert_dict["severity"] = "critical"
+                else:
+                    alert_dict["severity"] = "high"
+                alert_dict_list.append(alert_dict)
                 i = j
             else:
                 i+=1
 
-    print(alert)
-
-    # TODO: Return alert dicts with: source_ip, event_count, window_start, window_end, severity
-
+    return alert_dict_list
 
 
 def detect_sudo_abuse(events: list[dict]) -> list[dict]:
@@ -223,9 +226,9 @@ def main():
 
     events_dict = parse_log_file("auth.log","auth")
 
-    alerts_dict = detect_brute_force(events_dict)
+    alerts_dict_list = detect_brute_force(events_dict)
 
-    #print(alerts_dict)
+    print(alerts_dict_list)
  
     sys.exit(1)
 
