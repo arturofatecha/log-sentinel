@@ -127,9 +127,41 @@ class TestDetectBruteForce:
 
 class TestDetectSudoAbuse:
     # TODO: Test that a failed sudo attempt generates an alert
+    def test_failed_sudo_attempt(self):
+        event = {
+            "event_type": "sudo_failed",
+            "user": "intern",
+            "command": "/usr/bin/su",
+            "timestamp": BASE_TIME,
+        }
+
+        alerts = detect_sudo_abuse([event])
+
+        assert len(alerts) == 1
+
     # TODO: Test that sudo by an unexpected user generates an alert
+    def test_failed_sudo_unexpected_user(self):
+        event = {
+            "event_type": "sudo_command",
+            "user": "intern",
+            "command": "/bin/cat /etc/shadow",
+            "timestamp": BASE_TIME,
+        }
+        alerts = detect_sudo_abuse([event])
+
+        assert len(alerts) == 1
+
     # TODO: Test that sudo by a user in the expected list does NOT generate an alert
-    pass
+    def test_failed_sudo_expected_user(self):
+        event = {
+            "event_type": "sudo_command",
+            "user": "arturo",
+            "command": "/bin/cat /etc/shadow",
+            "timestamp": BASE_TIME,
+        }
+        alerts = detect_sudo_abuse([event])
+
+        assert len(alerts) == 0
 
 
 class TestFilterBySeverity:

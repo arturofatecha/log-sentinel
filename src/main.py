@@ -188,18 +188,43 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
     return alert_dict_list
 
 
-def detect_sudo_abuse(events: list[dict]) -> list[dict]:
+def detect_sudo_abuse(events: list[dict], expected_users: set[str] = {"arturo", "deploy"}) -> list[dict]:
     """Detect suspicious sudo usage.
 
     Flag sudo commands from users not in an expected-sudoers list,
     or sudo failures (authentication failure).
     """
     # TODO: Filter events for sudo-related messages
-    # TODO: Check for failed sudo attempts
-    # TODO: Check for sudo usage by unexpected users
-    # TODO: Return alert dicts with: user, command, timestamp, severity
-    raise NotImplementedError("Sudo abuse detection not implemented")
+    alert_dict = {
+        "user": None,
+        "command": None,
+        "timestamp": None,
+        "severity": None
+    }
 
+    alert_dict_list = []
+
+    for event in events:
+        # TODO: Check for sudo usage by unexpected users
+        alert_dict = {}
+        if event["event_type"] == "sudo_command":
+            if event["user"] not in expected_users:
+                alert_dict["user"] = event["user"]
+                alert_dict["command"] = event["command"]
+                alert_dict["timestamp"] = event["timestamp"]
+                alert_dict["severity"] = "high" 
+                alert_dict_list.append(alert_dict)                
+
+        # TODO: Check for failed sudo attempts
+        elif event["event_type"] == "sudo_failed":
+            alert_dict["user"] = event["user"]
+            alert_dict["command"] = event["command"]
+            alert_dict["timestamp"] = event["timestamp"]
+            alert_dict["severity"] = "medium" #define severity and conditions later
+            alert_dict_list.append(alert_dict)
+
+    # TODO: Return alert dicts with: user, command, timestamp, severity
+    return alert_dict_list
 
 def filter_by_severity(alerts: list[dict], min_severity: str) -> list[dict]:
     """Filter alerts to only include those at or above min_severity."""
@@ -226,9 +251,7 @@ def main():
 
     events_dict = parse_log_file("auth.log","auth")
 
-    alerts_dict_list = detect_brute_force(events_dict)
-
-    print(alerts_dict_list)
+    print(detect_sudo_abuse(events_dict))
  
     sys.exit(1)
 
