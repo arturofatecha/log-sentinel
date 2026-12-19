@@ -8,9 +8,11 @@ Suggested modules to build:
 - filters: Severity filtering and alert deduplication
 """
 
+from pathlib import Path
 from datetime import datetime
 import argparse
 import sys
+import json
 
 
 def parse_args():
@@ -245,24 +247,34 @@ def filter_by_severity(alerts: list[dict], min_severity: str) -> list[dict]:
 def format_alerts_json(alerts: list[dict]) -> str:
     """Format alerts as JSON output."""
     # TODO: Serialize alerts to JSON with proper datetime handling
-    raise NotImplementedError("JSON alert formatting not implemented")
+
+    return json.dumps(alerts,indent=2,default=str)
 
 
 def main():
     
-    #args = parse_args()
+    args = parse_args()
 
     # TODO: Validate that the log file exists and is readable
+    if not Path(args.file).is_file():
+        print(f"Error: file {args.file} does not exist", file=sys.stderr)
+        sys.exit(1)
     # TODO: Parse the log file using the appropriate format parser
+    try:
+        events_list = parse_log_file(args.file, args.format)
+    except NotImplementedError as e:
+        print(e)
+        sys.exit(1)
+
     # TODO: Run all detectors (brute_force, sudo_abuse) against parsed events
+    brute_force_alerts_list = detect_brute_force(events_list)
+    sudo_abuse_alerts_list = detect_sudo_abuse(events_list)
+
     # TODO: Filter alerts by minimum severity
+    filtered_alert_list = filter_by_severity(brute_force_alerts_list+sudo_abuse_alerts_list,args.severity)
+
     # TODO: Output alerts as JSON to stdout
-
-    events_dict = parse_log_file("auth.log","auth")
-    alerts_dict = detect_sudo_abuse(events_dict)
-        
-
-    sys.exit(1)
+    print(format_alerts_json(filtered_alert_list))
 
 
 if __name__ == "__main__":
