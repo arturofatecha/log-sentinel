@@ -229,8 +229,17 @@ def detect_sudo_abuse(events: list[dict], expected_users: set[str] = {"arturo", 
 def filter_by_severity(alerts: list[dict], min_severity: str) -> list[dict]:
     """Filter alerts to only include those at or above min_severity."""
     severity_order = {"low": 0, "medium": 1, "high": 2, "critical": 3}
-    # TODO: Filter alerts where alert severity >= min_severity
-    raise NotImplementedError("Severity filtering not implemented")
+    filtered_alerts = []
+
+    min_severity_value = severity_order[min_severity]
+
+    for alert in alerts:
+        if severity_order[alert["severity"]] >= min_severity_value:
+            filtered_alerts.append(alert)
+
+    return filtered_alerts
+
+
 
 
 def format_alerts_json(alerts: list[dict]) -> str:
@@ -250,9 +259,9 @@ def main():
     # TODO: Output alerts as JSON to stdout
 
     events_dict = parse_log_file("auth.log","auth")
+    alerts_dict = detect_sudo_abuse(events_dict)
+        
 
-    print(detect_sudo_abuse(events_dict))
- 
     sys.exit(1)
 
 

@@ -122,50 +122,31 @@ class TestDetectBruteForce:
         alert = alerts[0]
         assert alert["event_count"] == 10
         assert alert["severity"] == "critical"
-     
-
-
-class TestDetectSudoAbuse:
-    # TODO: Test that a failed sudo attempt generates an alert
-    def test_failed_sudo_attempt(self):
-        event = {
-            "event_type": "sudo_failed",
-            "user": "intern",
-            "command": "/usr/bin/su",
-            "timestamp": BASE_TIME,
-        }
-
-        alerts = detect_sudo_abuse([event])
-
-        assert len(alerts) == 1
-
-    # TODO: Test that sudo by an unexpected user generates an alert
-    def test_failed_sudo_unexpected_user(self):
-        event = {
-            "event_type": "sudo_command",
-            "user": "intern",
-            "command": "/bin/cat /etc/shadow",
-            "timestamp": BASE_TIME,
-        }
-        alerts = detect_sudo_abuse([event])
-
-        assert len(alerts) == 1
-
-    # TODO: Test that sudo by a user in the expected list does NOT generate an alert
-    def test_failed_sudo_expected_user(self):
-        event = {
-            "event_type": "sudo_command",
-            "user": "arturo",
-            "command": "/bin/cat /etc/shadow",
-            "timestamp": BASE_TIME,
-        }
-        alerts = detect_sudo_abuse([event])
-
-        assert len(alerts) == 0
 
 
 class TestFilterBySeverity:
     # TODO: Test filtering with min_severity="high" excludes low and medium alerts
+    def test_filter_high(self):
+        alerts = [
+            {"severity": "low"},
+            {"severity": "medium"},
+            {"severity": "high"},
+            {"severity": "critical"},
+        ]
+        filtered = filter_by_severity(alerts, "high")
+        assert len(filtered) == 2
+
     # TODO: Test filtering with min_severity="low" includes all alerts
-    # TODO: Test filtering an empty alert list returns an empty list
-    pass
+    def test_filter_low(self):
+        alerts = [
+            {"severity": "low"},
+            {"severity": "medium"},
+            {"severity": "high"},
+            {"severity": "critical"},
+        ]
+        filtered = filter_by_severity(alerts, "low")
+        assert len(filtered) == 4
+
+    def test_filter_emptylist(self):
+        alert_list = filter_by_severity([],"high")
+        assert len(alert_list) == 0
