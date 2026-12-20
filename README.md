@@ -1,5 +1,3 @@
-README
- · MD
 # Log Sentinel
  
 A small log analysis tool that parses Linux `auth.log` files and flags two common attack patterns: SSH brute-force attempts and suspicious `sudo` usage. Alerts are filtered by severity and printed as JSON.
