@@ -1,45 +1,30 @@
-# Log Sentinel
+## Features
+<!-- Lista corta: qué formatos parsea, qué detecta, qué salida produce -->
 
-A log analysis and alerting tool for security operations.
+## Quick start
+<!-- Comandos para instalar, correr y testear. Copiá los que usás vos -->
 
-## What it is
+## Example output
+<!-- Pegá el JSON real que te devuelve con src/auth.log -->
 
-Log Sentinel parses authentication logs, syslog, and nginx access logs to detect suspicious patterns like brute-force login attempts, privilege escalation via sudo, and anomalous access patterns. It uses a configurable threshold engine (X events within Y seconds) and outputs structured JSON alerts.
+## How it works
+<!-- 3-4 líneas: parser → events → detectors → severity filter → JSON -->
 
-This is the kind of tool SOC analysts and incident responders build and use daily. Commercial SIEMs do this at scale, but understanding the fundamentals — pattern matching, time windowing, alert fatigue management — is what separates operators who use tools from engineers who build them.
+## Design decisions
+<!-- La sección más importante. 3-5 decisiones, cada una con su "por qué":
+     - ¿Por qué una ventana deslizante y no ventanas fijas? (el caso del tutor)
+     - ¿Por qué el salto solo después de una alerta? (el contraejemplo)
+     - ¿Cómo resolviste el año faltante? ¿Qué limitación tiene?
+     - ¿Por qué "expected users" es una política y no sale del log?
+     - ¿Qué riesgo tienen los campos que controla el atacante? -->
 
-## What you'll build
+## Testing
+<!-- Cómo correr los tests y qué casos cubren -->
 
-- Log parser supporting auth.log, syslog, and nginx combined format
-- Pattern detection engine with configurable thresholds (count + time window)
-- Brute-force detection (N failed logins from same source in T seconds)
-- Sudo abuse detection (sudo commands from unexpected users)
-- JSON-structured alert output with severity levels
-- CLI interface with `--file`, `--format`, and `--severity` flags
+## Limitations & next steps
+<!-- Lo que sabés que falta: UTC, low-and-slow, nginx/syslog,
+     dedup de sudo_failed, buscar "from" desde el final -->
 
-## Skills developed
-
-- Log parsing and regex extraction
-- Time-series event correlation
-- Threshold-based alerting logic
-- CLI design with click
-- Data validation with pydantic
-- Writing testable detection logic
-
-## How to run
-
-```bash
-cd projects/entry/01-log-sentinel
-make install
-python src/main.py --file /var/log/auth.log --format auth --severity medium
-python src/main.py --file /var/log/syslog --format syslog
-python src/main.py --file /var/log/nginx/access.log --format nginx --severity high
-```
-
-## Stretch goals
-
-- Add a `--watch` mode that tails a live log file
-- Implement rate-based alerting (spike detection vs. static threshold)
-- Add GeoIP enrichment for source IPs
-- Export alerts to a SQLite database for later querying
-- Build a summary report showing top offenders by source IP
+## Credits
+<!-- Que el esqueleto (stubs, Makefile, placeholders de tests) viene del reto
+     de The Engineers Club, y que la lógica de parseo, detección y tests es tuya -->
