@@ -213,7 +213,7 @@ def detect_brute_force(events: list[dict], threshold: int = 5, window_seconds: i
     events_by_ip = {}
 
     for event in events:
-        if event["event_type"] == "ssh_failed":
+        if event["event_type"] in ("ssh_failed", "http_login_failed"):
             if event["source_ip"] not in events_by_ip:
                 events_by_ip[event["source_ip"]] = []
             events_by_ip[event["source_ip"]].append(event["timestamp"]) 
