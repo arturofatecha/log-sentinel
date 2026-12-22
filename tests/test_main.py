@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.main import parse_log_file, parse_auth_line, detect_brute_force, detect_sudo_abuse, filter_by_severity
+from src.main import parse_log_file, parse_auth_line, detect_brute_force, detect_sudo_abuse, filter_by_severity, parse_nginx_line
 from pathlib import Path
 from datetime import datetime, timedelta
 
@@ -72,6 +72,60 @@ class TestParseAuthLine:
         event_dict = parse_auth_line(auth_line)
 
         assert event_dict == None
+
+class TestParseNginxLine:
+
+    def test_nginx_login_failed(self):
+        nginx_line = '192.0.2.99 - - [08/Dec/2026:10:06:00 -0300] "POST /login HTTP/1.1" 401 89 "https://web01.example.com/login" "Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/133.0"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict["source_ip"] == "192.0.2.99"
+        assert event_dict["event_type"] == "http_login_failed"
+
+    def test_nginx_login_success(self):
+        nginx_line = '192.0.2.99 - - [08/Dec/2026:10:06:14 -0300] "POST /login HTTP/1.1" 302 0 "https://web01.example.com/login" "Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/133.0"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict["source_ip"] == "192.0.2.99"
+        assert event_dict["event_type"] == "http_login_success"
+
+    def test_nginx_login_failed_word_pattern(self):
+        nginx_line = '203.0.113.66 - - [08/Dec/2026:10:20:01 -0300] "POST /wp-login.php HTTP/1.1" 403 210 "-" "Mozilla/5.0 (compatible; WPScan)"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict["source_ip"] == "203.0.113.66"
+        assert event_dict["event_type"] == "http_login_failed"
+
+    def test_nginx_api_request(self):
+        nginx_line = '10.0.0.16 - - [08/Dec/2026:10:13:05 -0300] "POST /api/v1/orders HTTP/1.1" 401 52 "-" "billing-service/2.4"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict == None
+
+    def test_nginx_not_post(self):
+        nginx_line = '203.0.113.45 - - [08/Dec/2026:10:05:11 -0300] "GET /wp-login.php HTTP/1.1" 404 153 "-" "python-requests/2.31.0"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict == None
+
+    def test_nginx_broken(self):
+        nginx_line = '203.0.113.200 - - [08/Dec/2026:10:25:41 -0300] "\x16\x03\x01\x00\xa0\x01\x00\x00" 400 157 "-" "-"'
+
+        event_dict = parse_nginx_line(nginx_line)
+
+        assert event_dict == None
+
+    def test_sample_nginx_log_returns_14_events(self):
+        log_file = Path(__file__).parent.parent / "src/nginx.log"
+        events = parse_log_file(str(log_file), "nginx")
+
+        assert len(events) == 14
+
 
 
 

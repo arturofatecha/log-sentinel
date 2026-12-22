@@ -14,6 +14,8 @@ import argparse
 import sys
 import json
 
+NGINX_SENSITIVE_PATHS = {"login", "signin", "auth"}
+
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -101,6 +103,66 @@ def parse_auth_line(auth_line:str) -> list[dict]:
             return None
     return event_dict
 
+def parse_nginx_line(nginx_line:str) -> list[dict]:
+
+    event_dict = {
+        "timestamp": None,    
+        "event_type": None,   
+        "source_ip": None,    
+        "user": None,         
+        "command": None,      
+        "message": None,      
+    }
+
+    event_dict["message"] = nginx_line
+    nginx_line_list = nginx_line.split('"')
+
+    if len(nginx_line_list) < 3:
+        return None
+    
+    http_request = nginx_line_list[1]
+    http_request_parts = http_request.split()
+
+    if len(http_request_parts) != 3:
+        return None
+
+    if http_request_parts[0] != "POST":
+        return None
+    
+    nginx_log_header = nginx_line_list[0].split()
+    event_dict["source_ip"] = nginx_log_header[0]
+
+    nginx_log_timestamp = nginx_log_header[3].removeprefix("[")
+
+    try:    
+        event_dict["timestamp"] = datetime.strptime(nginx_log_timestamp, "%d/%b/%Y:%H:%M:%S")
+        
+    except ValueError:
+        return None
+
+    http_request_path = http_request_parts[1].lower()
+
+    http_request_status = nginx_line_list[2].split()[0]
+
+    is_sensitive = False
+
+    for word in NGINX_SENSITIVE_PATHS:
+        if word in http_request_path:
+            is_sensitive = True
+            break 
+
+    if not is_sensitive:
+        return None
+    
+    if http_request_status in ("401", "403"):
+        event_dict["event_type"] = "http_login_failed"
+        return event_dict
+    elif http_request_status == "302" or http_request_status == "200":
+        event_dict["event_type"] = "http_login_success"
+        return event_dict
+
+    return None
+
 
 def parse_log_file(filepath: str, log_format: str) -> list[dict]:
     """Parse a log file into structured event dicts.
@@ -120,10 +182,11 @@ def parse_log_file(filepath: str, log_format: str) -> list[dict]:
     # - nginx format: parse combined access log (ip, timestamp, method, path, status, ua)
 
     log_parsers = {
-        "auth": parse_auth_line
+        "auth": parse_auth_line,
+        "nginx": parse_nginx_line
     }
 
-    if log_format != "auth":
+    if log_format not in ("auth", "nginx"):
         raise NotImplementedError(f"Parser for '{log_format}' format not implemented")
 
     parser = log_parsers[log_format]
